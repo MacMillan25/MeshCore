@@ -258,9 +258,9 @@ void DarktecBoard::begin() {
     delay(10);   // дать sx1262 время на включение
 
     // Пин 6 модуля (P0.17): до настройки модуля держим высоким. Для E22 это
-    // RXEN в состоянии приёма, для E22P — EN тракта. RadioLib этот пин пока не
-    // знает (SX126X_RXEN/TXEN не заданы), поэтому уронить его некому до того,
-    // как darktec_radio_set_rf() выдаст окончательную конфигурацию.
+    // RXEN в состоянии приёма, для E22P — EN тракта. Радио ещё не инициализировано
+    // (darktec_radio_set_rf() в radio_init() выдаст окончательную конфигурацию),
+    // поэтому уронить ногу некому.
     pinMode(DARKTEC_RF_SWITCH_PIN, OUTPUT);
     digitalWrite(DARKTEC_RF_SWITCH_PIN, HIGH);
 
@@ -481,6 +481,35 @@ bool DarktecBoard::handleCommand(const char* command, uint32_t sender_timestamp,
   (void)sender_timestamp;
   DarktecPrefsFormat::Settings s = DarktecPrefs::get();
 
+  // Диагностика приёма (тестовая сборка d13). Печатает состояние RF-тракта и
+  // счётчики IRQ, чтобы отличить «радио ничего не слышит» от «слышит, но
+  // пакеты не разбираются».
+  if (strcmp(command, "radio.diag") == 0) {
+    darktec_radio_diag(reply, 160);
+    return true;
+  }
+  // Тестовый режим тракта: 0 — штатный, 1 — RXEN не трогаем, 2 — RXEN высокий.
+  if (memcmp(command, "radio.rf", 8) == 0) {
+    const char* v = command + 8;
+    while (*v == ' ') v++;
+    if (*v == 0) {
+      sprintf(reply, "> rf mode %u", (unsigned)darktec_radio_rf_mode_get());
+      return true;
+    }
+    const int mode = atoi(v);
+    if (mode < 0 || mode > 2) {
+      strcpy(reply, "Error: rf 0..2");
+      return true;
+    }
+    darktec_radio_rf_mode((uint8_t)mode);
+    sprintf(reply, "OK - rf mode %d", mode);
+    return true;
+  }
+  if (strcmp(command, "radio.rearm") == 0) {
+    darktec_radio_rf_mode(darktec_radio_rf_mode_get());
+    strcpy(reply, "OK - rx rearmed");
+    return true;
+  }
   if (memcmp(command, "set radio.module ", 17) == 0) {
     int idx = atoi(&command[17]);
     if (idx < 0 || idx > 3) {

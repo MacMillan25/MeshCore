@@ -8,8 +8,27 @@ class CustomSX1262 : public SX1262 {
   uint32_t _maxPayloadMillis = 3934;
   uint32_t _activityAt = 0;
   bool _headerSeen = false;
+  uint32_t _irqSeen = 0;
+
+  // Флаги IRQ держатся в чипе до чтения/очистки, поэтому считаем фронты
+  // «бит был 0 — стал 1». Счётчики нужны диагностике `radio.diag`: по ним
+  // видно, где обрывается приём — радио не слышит даже преамбулу, слышит, но
+  // не разбирает заголовок, или пакеты приходят с ошибкой CRC.
+  void countIrq(uint32_t irq) {
+    const uint32_t rising = irq & ~_irqSeen;
+    if (rising & RADIOLIB_SX126X_IRQ_PREAMBLE_DETECTED) irq_preamble++;
+    if (rising & RADIOLIB_SX126X_IRQ_HEADER_VALID)      irq_header++;
+    if (rising & RADIOLIB_SX126X_IRQ_HEADER_ERR)        irq_header_err++;
+    if (rising & RADIOLIB_SX126X_IRQ_CRC_ERR)           irq_crc_err++;
+    if (rising & RADIOLIB_SX126X_IRQ_RX_DONE)           irq_rx_done++;
+    if (rising & RADIOLIB_SX126X_IRQ_TX_DONE)           irq_tx_done++;
+    _irqSeen = irq;
+  }
 
   public:
+    uint32_t irq_preamble = 0, irq_header = 0, irq_header_err = 0,
+             irq_crc_err = 0, irq_rx_done = 0, irq_tx_done = 0;
+
     CustomSX1262(Module *mod) : SX1262(mod) { }
 
   #ifdef RP2040_PLATFORM
@@ -117,6 +136,7 @@ class CustomSX1262 : public SX1262 {
 
     bool isReceiving() {
       uint32_t irq = getIrqFlags();
+      countIrq(irq);
       bool preamble = irq & RADIOLIB_SX126X_IRQ_PREAMBLE_DETECTED; // bit 2
       bool header   = irq & RADIOLIB_SX126X_IRQ_HEADER_VALID;      // bit 4
       bool hdrErr   = irq & RADIOLIB_SX126X_IRQ_HEADER_ERR;        // bit 5

@@ -35,4 +35,12 @@ public:
     RadioLibWrapper::loop();
     _dt.setLoRaReceiving(isReceivingPacket());
   }
+
+  // Перезапустить приём с текущей настройкой RF-тракта. Нужно после смены
+  // модуля или тестового режима `radio.rf`, иначе новый тракт применится
+  // только со следующего пакета/передачи.
+  void rearmRx() {
+    idle();
+    startRecv();
+  }
 };

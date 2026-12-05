@@ -164,6 +164,7 @@ void RadioLibWrapper::startRecv() {
   if (err == RADIOLIB_ERR_NONE) {
     state = STATE_RX;
   } else {
+    n_startrx_errors++;
     MESH_DEBUG_PRINTLN("RadioLibWrapper: error: startReceive(%d)", err);
   }
 }
@@ -200,6 +201,7 @@ int RadioLibWrapper::recvRaw(uint8_t* bytes, int sz) {
     if (err == RADIOLIB_ERR_NONE) {
       state = STATE_RX;
     } else {
+      n_startrx_errors++;
       MESH_DEBUG_PRINTLN("RadioLibWrapper: error: startReceive(%d)", err);
     }
   }

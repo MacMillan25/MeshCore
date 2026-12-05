@@ -37,6 +37,22 @@
 // Радио по умолчанию: 869.075 / 62.5 / SF8 / CR8 / 22 дБм.
 #include "radio_defaults.h"
 
+// RF-тракт модуля. Макросы живут в variant.h, а не в DarktecBoard.h, по двум
+// причинам:
+//   1. variant.h подключается ядром nRF52 в КАЖДОЙ единице трансляции, поэтому
+//      std_init() (inline) везде видит одно и то же и не возникает ODR-разнобоя:
+//      раньше часть копий собиралась без макросов, и DIO2 мог остаться
+//      невключённым (на HT-RA62 это уже ловили — TXEN молчал).
+//   2. Так же сделано в официальной прошивке, с которой HT-RA62 работает.
+//
+// P0.17 (Arduino 2) — RXEN модуля. Для E22/30S/HT-RA62 им управляет RadioLib:
+// в приёме высокий, на передаче низкий. Для E22P это EN тракта, и пины RF-ключа
+// отключаются в darktec_radio_set_rf() — см. DarktecBoard.h.
+#define SX126X_RXEN               (2)
+#define SX126X_TXEN               (-1)
+#define SX126X_DIO2_AS_RF_SWITCH  true
+#define SX126X_DIO3_TCXO_VOLTAGE  (1.8f)
+
 // D17 → P0.31 → AIN7 для измерений LPCOMP.
 #define PWRMGT_LPCOMP_AIN        7
 
